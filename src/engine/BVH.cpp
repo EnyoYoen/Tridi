@@ -5,7 +5,7 @@
 
 namespace tridi {
 
-void BVH::build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices, const mat4& model) {
+void BVH::build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices) {
     for (size_t i = 1; i < nodes.size(); i++) {
         delete nodes[i];
     }
@@ -28,12 +28,7 @@ void BVH::build(const std::vector<vec3>& vertices, const std::vector<ivec3>& ind
         triangleIndicesReferences.push_back(static_cast<u32>(i));
     }
 
-    std::vector<vec3> transformedVertices(vertices.size());
-    for (size_t i = 0 ; i < vertices.size() ; i++) {
-        transformedVertices[i] = vec3(model * vec4(vertices[i], 1.0f));
-    }
-
-    buildRecursive(0, transformedVertices, indices, triangleIndicesReferences, 0, static_cast<u32>(indices.size()), 0);
+    buildRecursive(0, vertices, indices, triangleIndicesReferences, 0, static_cast<u32>(indices.size()), 0);
 }
 
 void BVH::buildRecursive(u32 nodeIndex, const std::vector<vec3>& vertices, const std::vector<ivec3>& indices, std::vector<u32>& triangleIndicesReferences, u32 startTriangleIndex, u32 triangleCount, size_t depth) {

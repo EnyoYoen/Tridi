@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Tiger_I.obj");
     if (mesh.valid()) {
         std::cout << "Model loaded successfully." << std::endl;
-        //mesh.setRotation(vec3(radians(180.0f), radians(180.0f), 0.0f));
+        mesh.setRotation(vec3(radians(180.0f), radians(180.0f), 0.0f));
         scene.addMesh(mesh);
     } else {
         std::cerr << "Failed to load model." << std::endl;
@@ -79,13 +79,13 @@ int main(int argc, char* argv[]) {
         }
 
         if (IsKeyDown(KEY_G)) {
-            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 1000) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
                 device.BVHDepth--;
                 last = high_resolution_clock::now();
             }
         }
         if (IsKeyDown(KEY_H)) {
-            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 1000) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
                 device.BVHDepth++;
                 last = high_resolution_clock::now();
             }

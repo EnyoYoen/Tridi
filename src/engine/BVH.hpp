@@ -28,7 +28,7 @@ public:
     BVH() = default;
     ~BVH() = default;
 
-    void build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices, const mat4& model);
+    void build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices);
 
     // For Ray tracing (later)
     //bool intersect(const Ray& ray, HitInfo& hitInfo) const;

@@ -57,6 +57,8 @@ public:
         return frustum;
     }
 
+    void computeFrustumForModel(const mat4& invModelMatrix);
+    
     IntersectionResult AABBIntersectsFrustum(const AABB& aabb) const;
 
 private:
@@ -67,6 +69,7 @@ private:
     mat4 projectionMatrix;
 
     Plane frustum[6];
+    Plane modelFrustum[6];
 
     void computeFrustumPlanes();
 };

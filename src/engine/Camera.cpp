@@ -52,6 +52,21 @@ void Camera::computeFrustumPlanes() {
     }
 }
 
+void Camera::computeFrustumForModel(const mat4& invModelMatrix) {
+    mat4 invTransM = transpose(invModelMatrix);
+
+    for (int i = 0; i < 6; i++) {
+        const Plane& p = frustum[i];
+        vec4 planeVec(p.normal, p.d);
+        vec4 newPlane = invTransM * planeVec;
+        vec3 newNormal = vec3(newPlane);
+        float len = length(newNormal);
+        newNormal /= len;
+        float newD = newPlane.w / len;
+        modelFrustum[i] = { newNormal, newD };
+    }
+}
+
 Camera::IntersectionResult Camera::AABBIntersectsFrustum(const AABB& aabb) const {
     const vec3& min = aabb.min;
     const vec3& max = aabb.max;
@@ -70,7 +85,7 @@ Camera::IntersectionResult Camera::AABBIntersectsFrustum(const AABB& aabb) const
     bool fullyInside = true;
 
     for (int i = 0; i < 6; ++i) {
-        const Plane& plane = frustum[i];
+        const Plane& plane = modelFrustum[i];
         int outsideCount = 0;
 
         for (int j = 0; j < 8; ++j) {

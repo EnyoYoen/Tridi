@@ -30,8 +30,9 @@ public:
             modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
             modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
             modelMatrix = translate(modelMatrix, position);
+            invModelMatrix = inverse(modelMatrix);
             auto start = std::chrono::high_resolution_clock::now();
-            bvh.build(vertices, indices, modelMatrix);
+            bvh.build(vertices, indices);
             auto end = std::chrono::high_resolution_clock::now();
             auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
             std::cout << "BVH build took " << duration << " micros\n";
@@ -49,11 +50,7 @@ public:
         modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
         modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
         modelMatrix = translate(modelMatrix, position);
-        auto start = std::chrono::high_resolution_clock::now();
-        bvh.build(vertices, indices, modelMatrix);
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-        std::cout << "BVH build took " << duration << " micros\n";
+        invModelMatrix = inverse(modelMatrix);
     }
     void setRotation(const vec3& rotation) {
         vec3 position = getPosition();
@@ -62,11 +59,7 @@ public:
         modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
         modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
         modelMatrix = translate(modelMatrix, position);
-        auto start = std::chrono::high_resolution_clock::now();
-        bvh.build(vertices, indices, modelMatrix);
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-        std::cout << "BVH build took " << duration << " micros\n";
+        invModelMatrix = inverse(modelMatrix);
     }
     void setTexture(const Texture& textureData) {
         texture = textureData;
@@ -85,7 +78,8 @@ public:
         return vec3(pitch, yaw, roll);
     }
 
-    const mat4 getModelMatrix() const { return glm::scale(modelMatrix, scale); };
+    const mat4& getModelMatrix() const { return modelMatrix; };
+    const mat4& getInvModelMatrix() const { return invModelMatrix; }
     const std::vector<vec3>& getVertices() const { return vertices; }
     const std::vector<ivec3>& getIndices() const { return indices; }
     const std::vector<vec3>& getNormals() const { return normals; }
@@ -101,6 +95,7 @@ public:
 
     const std::vector<const BVHNode *>& getTrianglesVisibility(const Camera& camera);
 
+private:
     std::vector<vec3> vertices;
     std::vector<vec3> normals;
     std::vector<ivec3> indices;
@@ -108,12 +103,11 @@ public:
     std::vector<vec3> faceNormals;
     std::vector<vec2> textureCoords;
     std::vector<ivec3> textureMapping;
+    std::vector<const BVHNode *> visibilityCache;
     Texture texture;
     BVH bvh;
-    std::vector<const BVHNode *> visibilityCache;
-
-private:
     mat4 modelMatrix;
+    mat4 invModelMatrix;
     vec3 scale = vec3(1.0f, 1.0f, 1.0f);
 };
 

@@ -55,17 +55,19 @@ void Device::update() {
     auto duration = duration_cast<microseconds>(end - start).count();
     //std::cout << "0 took " << duration << "micros\n";
 
-    const Camera& camera = scene.getCamera();
+    Camera& camera = scene.getCamera();
     std::vector<Mesh>& meshes = scene.getMeshes();
     const vec3& cameraDirection = camera.getDirection();
     const vec3& cameraPosition = camera.getPosition();
     const mat4& pvMatrix = camera.getProjectionMatrix() * camera.getViewMatrix();
     for (auto& mesh : meshes) {
-        const mat4 modelMatrix = mesh.getModelMatrix();
+        const mat4& modelMatrix = mesh.getModelMatrix();
+        const mat4& invModelMatrix = mesh.getInvModelMatrix();
         const BVH& bvh = mesh.getBVH();
         const BVHNode& root = bvh.getRoot();
+
+        camera.computeFrustumForModel(invModelMatrix);
         Camera::IntersectionResult result = camera.AABBIntersectsFrustum(root.boundingBox);
-        //std::cout << "AABB intersection result: " << result << std::endl;
 
         if (result == Camera::Outside) {
             continue;
@@ -77,7 +79,7 @@ void Device::update() {
         //std::cout << "1 took " << duration << "micros\n";
 
         start = high_resolution_clock::now();
-        //mesh.setRotation(vec3(radians(180.0f) + angle, radians(180.0f) + angle, angle));
+        mesh.setRotation(vec3(radians(180.0f) + angle, radians(180.0f) + angle, angle));
         const mat4 pvmMatrix = pvMatrix * modelMatrix;
         end = high_resolution_clock::now();
         duration = duration_cast<microseconds>(end - start).count();
@@ -186,7 +188,7 @@ void Device::update() {
         }
         auto endR = high_resolution_clock::now();
         auto durationR = duration_cast<microseconds>(endR - startR).count();
-        std::cout << "Visibility calculation took " << durationV << "micros | Rendering took " << durationR << "micros | Total: " << durationV + durationR << "micros\n";
+        //std::cout << "Visibility calculation took " << durationV << "micros | Rendering took " << durationR << "micros | Total: " << durationV + durationR << "micros\n";
         //std::cout << "F took " << duration << "micros\n";
 
         drawBVHDepth(bvh, pvmMatrix, BVHDepth, 255, 0, 0, 255);
