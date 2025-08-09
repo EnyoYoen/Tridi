@@ -1,0 +1,3 @@
+C:/Users/Moi/Downloads/Tridi/build/CMakeFiles/Tridi.dir
+C:/Users/Moi/Downloads/Tridi/build/CMakeFiles/ALL_BUILD.dir
+C:/Users/Moi/Downloads/Tridi/build/CMakeFiles/ZERO_CHECK.dir
