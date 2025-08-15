@@ -62,11 +62,10 @@ void Device::update() {
     const mat4& pvMatrix = camera.getProjectionMatrix() * camera.getViewMatrix();
     for (auto& mesh : meshes) {
         const mat4& modelMatrix = mesh.getModelMatrix();
-        const mat4& invModelMatrix = mesh.getInvModelMatrix();
         const BVH& bvh = mesh.getBVH();
         const BVHNode& root = bvh.getRoot();
 
-        camera.computeFrustumForModel(invModelMatrix);
+        camera.computeFrustumForModel(modelMatrix);
         Camera::IntersectionResult result = camera.AABBIntersectsFrustum(root.boundingBox);
 
         if (result == Camera::Outside) {
@@ -470,7 +469,6 @@ void Device::drawAABB(const AABB& aabb, const mat4& pvmMatrix, u8 r, u8 g, u8 b,
 
 void Device::drawBVHDepth(const BVH& bvh, const mat4& pvmMatrix, u32 depth, u8 r, u8 g, u8 b, u8 a) {
     std::vector<AABB> aabbs;
-    //aabbs.reserve(pow(2, depth));
     
     const BVHNode& node = bvh.getRoot();
     if (depth == 0) {

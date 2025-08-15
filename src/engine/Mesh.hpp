@@ -30,7 +30,6 @@ public:
             modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
             modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
             modelMatrix = translate(modelMatrix, position);
-            invModelMatrix = inverse(modelMatrix);
             auto start = std::chrono::high_resolution_clock::now();
             bvh.build(vertices, indices);
             auto end = std::chrono::high_resolution_clock::now();
@@ -50,7 +49,6 @@ public:
         modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
         modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
         modelMatrix = translate(modelMatrix, position);
-        invModelMatrix = inverse(modelMatrix);
     }
     void setRotation(const vec3& rotation) {
         vec3 position = getPosition();
@@ -59,7 +57,6 @@ public:
         modelMatrix = rotate(modelMatrix, rotation.y, vec3(0.0f, 1.0f, 0.0f));
         modelMatrix = rotate(modelMatrix, rotation.z, vec3(0.0f, 0.0f, 1.0f));
         modelMatrix = translate(modelMatrix, position);
-        invModelMatrix = inverse(modelMatrix);
     }
     void setTexture(const Texture& textureData) {
         texture = textureData;
@@ -79,7 +76,6 @@ public:
     }
 
     const mat4& getModelMatrix() const { return modelMatrix; };
-    const mat4& getInvModelMatrix() const { return invModelMatrix; }
     const std::vector<vec3>& getVertices() const { return vertices; }
     const std::vector<ivec3>& getIndices() const { return indices; }
     const std::vector<vec3>& getNormals() const { return normals; }
@@ -107,7 +103,6 @@ private:
     Texture texture;
     BVH bvh;
     mat4 modelMatrix;
-    mat4 invModelMatrix;
     vec3 scale = vec3(1.0f, 1.0f, 1.0f);
 };
 

@@ -57,8 +57,8 @@ public:
         return frustum;
     }
 
-    void computeFrustumForModel(const mat4& invModelMatrix);
-    
+    void computeFrustumForModel(const mat4& modelMatrix);
+
     IntersectionResult AABBIntersectsFrustum(const AABB& aabb) const;
 
 private:

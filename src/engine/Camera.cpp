@@ -52,8 +52,8 @@ void Camera::computeFrustumPlanes() {
     }
 }
 
-void Camera::computeFrustumForModel(const mat4& invModelMatrix) {
-    mat4 invTransM = transpose(invModelMatrix);
+void Camera::computeFrustumForModel(const mat4& modelMatrix) {
+    mat4 invTransM = transpose(modelMatrix);
 
     for (int i = 0; i < 6; i++) {
         const Plane& p = frustum[i];

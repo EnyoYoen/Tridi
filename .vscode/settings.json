@@ -64,6 +64,7 @@
         "forward_list": "cpp",
         "ratio": "cpp",
         "stack": "cpp",
-        "deque": "cpp"
+        "deque": "cpp",
+        "array": "cpp"
     }
 }
