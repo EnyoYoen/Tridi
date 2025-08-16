@@ -6,6 +6,7 @@
 #include <glm/mat4x4.hpp>
 
 #include "define.hpp"
+#include "Ray.hpp"
 
 using namespace glm;
 
@@ -20,6 +21,7 @@ struct AABB {
     AABB(const vec3& v1, const vec3& v2, const vec3& v3);
 
     bool intersects(const AABB& other) const;
+    HitInfo intersects(const Ray& ray) const;
     int getLongestAxis() const;
 
     static AABB computeEnclosingAABB(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices, const std::vector<u32>& triangleIndicesReferences, u32 startTriangleIndex, u32 triangleCount); 

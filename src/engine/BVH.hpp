@@ -7,6 +7,7 @@
 
 #include "define.hpp"
 #include "AABB.hpp"
+#include "Ray.hpp"
 
 using namespace glm;
 
@@ -30,8 +31,8 @@ public:
 
     void build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices);
 
-    // For Ray tracing (later)
-    //bool intersect(const Ray& ray, HitInfo& hitInfo) const;
+    HitInfo intersect(const Ray& ray, const std::vector<vec3>& vertices, const std::vector<ivec3>& indices) const;
+    HitInfo intersectTriangle(const Ray& ray, const vec3& v0, const vec3& v1, const vec3& v2) const;
 
     const BVHNode& getRoot() const { return *nodes[0]; }
 

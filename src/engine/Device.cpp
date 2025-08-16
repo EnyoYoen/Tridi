@@ -46,14 +46,19 @@ void Device::initialize() {
 }
 
 void Device::update() {
-    angle += 0.01f;
-    
     auto start = high_resolution_clock::now();
     memset(pixelBuffer, 0xFF, pixelBufferSize);
     memset(zBuffer, 0xFF, zBufferSize * sizeof(f32));
     auto end = high_resolution_clock::now();
     auto duration = duration_cast<microseconds>(end - start).count();
     //std::cout << "0 took " << duration << "micros\n";
+
+    if (raytracingEnabled) {
+        raytrace();
+        return;
+    }
+
+    angle += 0.01f;
 
     Camera& camera = scene.getCamera();
     std::vector<Mesh>& meshes = scene.getMeshes();
@@ -489,6 +494,56 @@ void Device::drawBVHDepth(const BVH& bvh, const mat4& pvmMatrix, u32 depth, u8 r
     }
     for (const auto& aabb : aabbs) {
         drawAABB(aabb, pvmMatrix, r, g, b, a);
+    }
+}
+
+void Device::raytrace() {
+    const std::vector<Mesh>& meshes = scene.getMeshes();
+    const Camera& camera = scene.getCamera();
+    const vec3& cameraPosition = camera.getPosition();
+    const mat4& invProj = inverse(camera.getProjectionMatrix());
+    const mat4& invView = inverse(camera.getViewMatrix());
+
+    for (u16 y = 0; y < height; ++y) {
+        for (u16 x = 0; x < width; ++x) {
+            float ndcX = (2.0f * x) / width - 1.0f;
+            float ndcY = 1.0f - (2.0f * y) / height;
+
+            vec4 clipSpace(ndcX, ndcY, -1.0f, 1.0f);
+            vec4 viewSpace = invProj * clipSpace;
+            viewSpace /= viewSpace.w;
+            viewSpace.z = -1.0f;
+            viewSpace.w = 0.0f;
+
+            vec4 worldSpace = invView * viewSpace;
+            vec3 rayOrigin = cameraPosition;
+            vec3 rayDirection = normalize(vec3(worldSpace.x, worldSpace.y, worldSpace.z));
+
+            Ray ray{rayOrigin, rayDirection, 1.0f / rayDirection};
+
+            /*u8 r = static_cast<u8>(std::abs(rayDirection.x) * 255);
+            u8 g = static_cast<u8>(std::abs(rayDirection.y) * 255);
+            u8 b = static_cast<u8>(std::abs(rayDirection.z) * 255);
+            drawPixel(x, y, 0.0f, r, g, b, 255);
+            continue;*/
+
+            HitInfo closestHit;
+            closestHit.hit = false;
+
+            for (const auto& mesh : meshes) {
+                const BVH& bvh = mesh.getBVH();
+                const AABB& aabb = bvh.getRoot().boundingBox;
+                HitInfo hitInfo = bvh.intersect(ray, mesh.getVertices(), mesh.getIndices());
+                if (hitInfo.hit && (hitInfo.distance < closestHit.distance || !closestHit.hit)) {
+                    closestHit = hitInfo;
+                }
+            }
+            if (closestHit.hit) {
+                const vec3& hitNormal = closestHit.normal;
+                f32 intensity = std::max(0.0f, dotProduct(hitNormal, -rayDirection));
+                drawPixel(x, y, closestHit.distance, 188 * intensity, 143 * intensity, 143 * intensity, 255);
+            }
+        }
     }
 }
 

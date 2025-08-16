@@ -39,6 +39,7 @@ private:
     Scene scene;
 
     float angle = 0.0f;
+    bool raytracingEnabled = true;
 
     ivec3 sampleTexture(i32 index, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);
     std::tuple<ivec3, ivec3, ivec3> sampleTextureTriangle(const ivec3& mapping, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);
@@ -56,6 +57,7 @@ private:
     void drawGouraudTriangle(const ivec3& index, const ivec3& mapping, const std::vector<vec3>& vertices,  const std::vector<vec3>& normals, const std::vector<vec3>& flattenedVertices, const std::tuple<ivec3, ivec3, ivec3>& colors, u8 a);
     void drawAABB(const AABB& aabb, const mat4& pvmMatrix, u8 r, u8 g, u8 b, u8 a);
     void drawBVHDepth(const BVH& bvh, const mat4& pvmMatrix, u32 depth, u8 r, u8 g, u8 b, u8 a);
+    void raytrace();
 };
 
 } // namespace tridi

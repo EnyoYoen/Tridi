@@ -2,8 +2,100 @@
 
 #include <algorithm>
 #include <iostream>
+#include <stack>
 
 namespace tridi {
+
+// Möller-Trumbore ray-triangle intersection algorithm
+HitInfo BVH::intersectTriangle(const Ray& ray, const vec3& v0, const vec3& v1, const vec3& v2) const {
+    HitInfo hitInfo;
+    hitInfo.hit = false;
+
+    const float EPSILON = 1e-8f;
+    
+    vec3 edge1 = v1 - v0;
+    vec3 edge2 = v2 - v0;
+    vec3 h = cross(ray.direction, edge2);
+    float a = dot(edge1, h);
+    
+    if (a > -EPSILON && a < EPSILON) {
+        return hitInfo;
+    }
+    
+    float f = 1.0f / a;
+    vec3 s = ray.origin - v0;
+    float u = f * dot(s, h);
+    
+    if (u < 0.0f || u > 1.0f) {
+        return hitInfo;
+    }
+    
+    vec3 q = cross(s, edge1);
+    float v = f * dot(ray.direction, q);
+    
+    if (v < 0.0f || u + v > 1.0f) {
+        return hitInfo;
+    }
+    
+    float t = f * dot(edge2, q);
+    
+    if (t > EPSILON) {
+        hitInfo.hit = true;
+        hitInfo.distance = t;
+        hitInfo.position = ray.origin + ray.direction * t;
+        hitInfo.normal = normalize(cross(edge1, edge2));
+    }
+    
+    return hitInfo;
+}
+
+HitInfo BVH::intersect(const Ray& ray, const std::vector<vec3>& vertices, const std::vector<ivec3>& indices) const {
+    HitInfo closestHit;
+    closestHit.hit = false;
+    closestHit.distance = std::numeric_limits<float>::max();
+
+    if (nodes.empty()) {
+        return closestHit;
+    }
+
+    std::stack<const BVHNode*> nodeStack;
+    nodeStack.push(nodes[0]);
+
+    while (!nodeStack.empty()) {
+        const BVHNode* currentNode = nodeStack.top();
+        nodeStack.pop();
+
+        HitInfo boxHit = currentNode->boundingBox.intersects(ray);
+        if (!boxHit.hit) {
+            if (currentNode->childIndex == 0) {
+                for (u32 i = 0; i < currentNode->trianglesCount; ++i) {
+                    u32 triangleIdx = triangleIndicesReferences[currentNode->trianglesIndex + i];
+                    const ivec3& triangle = indices[triangleIdx];
+                    
+                    const vec3& v0 = vertices[triangle.x];
+                    const vec3& v1 = vertices[triangle.y];
+                    const vec3& v2 = vertices[triangle.z];
+                    
+                    HitInfo triangleHit = intersectTriangle(ray, v0, v1, v2);
+                    
+                    if (triangleHit.hit && triangleHit.distance < closestHit.distance) {
+                        closestHit = triangleHit;
+                        //std::cout << "Hit triangle at index: " << triangleIdx << " with distance: " << closestHit.distance << std::endl;
+                    }
+                }
+            }
+            continue;
+        }
+
+        if (currentNode->childIndex) {
+            //std::cout << "Internal node with " << currentNode->trianglesCount << " triangles." << std::endl;
+            nodeStack.push(nodes[currentNode->childIndex]);
+            nodeStack.push(nodes[currentNode->childIndex + 1]);
+        }
+    }
+
+    return closestHit;
+}
 
 void BVH::build(const std::vector<vec3>& vertices, const std::vector<ivec3>& indices) {
     for (size_t i = 1; i < nodes.size(); i++) {

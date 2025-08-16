@@ -17,6 +17,61 @@ bool AABB::intersects(const AABB& other) const {
             min.z <= other.max.z && max.z >= other.min.z);
 }
 
+HitInfo AABB::intersects(const Ray& ray) const {
+    HitInfo hitInfo;
+    hitInfo.hit = false;
+
+    const vec3& p = ray.origin;
+    const vec3& d = ray.direction;
+
+    float tmin = 0.0f;       // Start with the minimum distance (can be -FLT_MAX for entire ray)
+    float tmax = FLT_MAX;    // Maximum allowable distance for the ray (segment length or ∞)
+
+    // Iterate over each axis (x, y, z)
+    for (int i = 0; i < 3; i++)
+    {
+        // If the ray is parallel to the slab (AABB plane pair)
+        if (abs(d[i]) < 2e-8)
+        {
+            // If the origin is outside the slab, there's no intersection
+            if (p[i] < min[i] || p[i] > max[i])
+                return hitInfo;
+        }
+        else
+        {
+            // Compute the intersection t-values for the near and far planes of the slab
+            float ood = ray.invDirection[i];
+            float t1 = (min[i] - p[i]) * ood;
+            float t2 = (max[i] - p[i]) * ood;
+
+            // Ensure t1 is the intersection with the near plane, and t2 with the far plane
+            if (t1 > t2)
+            {
+                float temp = t1; // Swap t1 and t2
+                t1 = t2;
+                t2 = temp;
+            }
+
+            // Update tmin and tmax to compute the intersection interval
+            tmin = std::max(tmin, t1);
+            tmax = std::min(tmax, t2);
+
+            // If the interval becomes invalid, there is no intersection
+            if (tmin > tmax)
+                return hitInfo;
+        }
+    }
+
+    // If we reach here, the ray intersects the AABB on all 3 axes
+    vec3 q = p + d * tmin; // Compute the intersection point
+    hitInfo.position = q;
+    hitInfo.normal = vec3(0.0f); 
+    hitInfo.distance = tmin;
+    hitInfo.hit = true;
+    
+    return hitInfo;
+}
+
 int AABB::getLongestAxis() const {
     float dx = max.x - min.x;
     float dy = max.y - min.y;

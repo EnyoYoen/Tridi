@@ -11,8 +11,8 @@ using namespace std::chrono;
 using namespace tridi;
 
 int main(int argc, char* argv[]) {
-    const int width = 1280;
-    const int height = 720;
+    const int width = 500;
+    const int height = 300;
 
     InitWindow(width, height, "Tridi");
     SetTargetFPS(60);
@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
     SetMousePosition(width / 2, height / 2);
 
     Scene scene;
-    tridi::Camera camera(vec3(0.0f, 0.0f, 5.0f), vec3(0.0f, 0.0f, -1.0f));
+    tridi::Camera camera(vec3(0.0f, 0.0f, 15.0f), vec3(0.0f, 0.0f, -1.0f));
     scene.setCamera(camera);
     PointLight pointLight(vec3(0.0f, -5.0f, 5.0f), vec3(255.0f, 255.0f, 255.0f), 1.5f);
     scene.addLight(pointLight);
