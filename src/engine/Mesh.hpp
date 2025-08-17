@@ -11,6 +11,7 @@
 #include "Texture.hpp"
 #include "BVH.hpp"
 #include "Camera.hpp"
+#include "Material.hpp"
 
 using namespace glm;
 
@@ -85,6 +86,7 @@ public:
     const std::vector<ivec3>& getTextureMapping() const { return textureMapping; }
     const Texture& getTexture() const { return texture; }
     const BVH& getBVH() const { return bvh; }
+    const Material& getMaterial() const { return material; }
 
     bool hasTexture() const { return !texture.texture.empty(); }
     bool valid() const { return !vertices.empty(); }
@@ -102,6 +104,7 @@ private:
     std::vector<const BVHNode *> visibilityCache;
     Texture texture;
     BVH bvh;
+    Material material;
     mat4 modelMatrix;
     vec3 scale = vec3(1.0f, 1.0f, 1.0f);
 };

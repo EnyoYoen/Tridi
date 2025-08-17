@@ -53,6 +53,7 @@ void Device::initialize() {
 
 void Device::update() {
     auto start = high_resolution_clock::now();
+    frame++;
     memset(pixelBuffer, 0xFF, pixelBufferSize);
     memset(zBuffer, 0xFF, zBufferSize * sizeof(f32));
     auto end = high_resolution_clock::now();
@@ -221,6 +222,12 @@ void Device::shutdown() {
     if (zBuffer) {
         delete[] zBuffer;
         zBuffer = nullptr;
+    }
+}
+
+void Device::resetAccumulation() {
+    if (rayTracingShader) {
+        rayTracingShader->resetAccumulation(frame);
     }
 }
 
@@ -511,7 +518,7 @@ void Device::raytrace() {
     const mat4& invView = inverse(camera.getViewMatrix());
 
     if (rayTracingShader) {
-        rayTracingShader->dispatch(cameraPosition, invProj, invView);
+        rayTracingShader->dispatch(cameraPosition, invProj, invView, frame);
         rayTracingShader->blit();
         rayTracingShader->dumpFramebuffer(pixelBuffer);
         return;

@@ -105,7 +105,7 @@ RayTracingShader::RayTracingShader(u32 width, u32 height) : Shader(), width(widt
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, width, height);
-    glBindImageTexture(0, tex, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, tex, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F);
     
     glGenFramebuffers(1, &fbo);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
@@ -137,6 +137,13 @@ struct GpuMesh {
     uint32_t bvhCount;
 };
 
+struct GpuMaterial {
+    vec4 color;
+    vec4 specularColor;
+    f32 specularProbability;
+    f32 smoothness;
+};
+
 void RayTracingShader::setMeshes(const std::vector<Mesh>& meshes) {
     if (!init) return;
 
@@ -153,6 +160,7 @@ void RayTracingShader::setMeshes(const std::vector<Mesh>& meshes) {
     std::vector<ivec4> indices(indicesCount);
     std::vector<GpuBVHNode> bvhNodes(bvhNodesCount);
     std::vector<GpuMesh> gpuMeshes(meshes.size());
+    std::vector<GpuMaterial> gpuMaterials(meshes.size());
 
     u64 vertexOffset = 0;
     u64 indexOffset = 0;
@@ -168,6 +176,12 @@ void RayTracingShader::setMeshes(const std::vector<Mesh>& meshes) {
         gpuMeshes[i].indexOffset = static_cast<uint32_t>(indexOffset);
         gpuMeshes[i].bvhOffset = static_cast<uint32_t>(bvhOffset);
         gpuMeshes[i].bvhCount = static_cast<uint32_t>(bvhNodesVec.size());
+        
+        Material material = mesh.getMaterial();
+        gpuMaterials[i].color = vec4(material.color, 1.0f);
+        gpuMaterials[i].specularColor = vec4(material.specularColor, 1.0f);
+        gpuMaterials[i].specularProbability = material.specularProbability;
+        gpuMaterials[i].smoothness = material.smoothness;
 
         // Copy vertices
         for (size_t j = 0; j < meshVertices.size(); ++j) {
@@ -201,7 +215,7 @@ void RayTracingShader::setMeshes(const std::vector<Mesh>& meshes) {
     }
 
 
-    GLuint ssboVertices, ssboIndices, ssboBVH, ssboMeshes;
+    GLuint ssboVertices, ssboIndices, ssboBVH, ssboMeshes, ssboMaterials;
 
     glGenBuffers(1, &ssboVertices);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssboVertices);
@@ -226,26 +240,49 @@ void RayTracingShader::setMeshes(const std::vector<Mesh>& meshes) {
     glBufferData(GL_SHADER_STORAGE_BUFFER, gpuMeshes.size() * sizeof(GpuMesh),
                 gpuMeshes.data(), GL_STATIC_DRAW);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, ssboMeshes);
+
+    glGenBuffers(1, &ssboMaterials);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssboMaterials);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, gpuMaterials.size() * sizeof(GpuMaterial),
+                gpuMaterials.data(), GL_STATIC_DRAW);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, ssboMaterials);
 }
 
-void RayTracingShader::dispatch(const vec3& cameraPosition, const mat4& invProj, const mat4& invView) const {
+void RayTracingShader::dispatch(const vec3& cameraPosition, const mat4& invProj, const mat4& invView, u32 frame) const {
     if (!init) return;
     
     Shader::use();
 
-    GLint locCamPos   = glGetUniformLocation(shaderProgram, "uCameraPosition");
-    GLint locInvProj  = glGetUniformLocation(shaderProgram, "uInvProj");
-    GLint locInvView  = glGetUniformLocation(shaderProgram, "uInvView");
-    GLint locWidth    = glGetUniformLocation(shaderProgram, "uWidth");
-    GLint locHeight   = glGetUniformLocation(shaderProgram, "uHeight");
+    GLint locCamPos       = glGetUniformLocation(shaderProgram, "uCameraPosition");
+    GLint locInvProj      = glGetUniformLocation(shaderProgram, "uInvProj");
+    GLint locInvView      = glGetUniformLocation(shaderProgram, "uInvView");
+    GLint locWidth        = glGetUniformLocation(shaderProgram, "uWidth");
+    GLint locHeight       = glGetUniformLocation(shaderProgram, "uHeight");
+    GLint locMaxBounce    = glGetUniformLocation(shaderProgram, "maxBounce");
+    GLint locRaysPerPixel = glGetUniformLocation(shaderProgram, "raysPerPixel");
+    GLint locFrame        = glGetUniformLocation(shaderProgram, "frame");
 
     glUniform3fv(locCamPos, 1, value_ptr(cameraPosition));
     glUniformMatrix4fv(locInvProj, 1, GL_FALSE, value_ptr(invProj));
     glUniformMatrix4fv(locInvView, 1, GL_FALSE, value_ptr(invView));
     glUniform1ui(locWidth, width);
     glUniform1ui(locHeight, height);
+    glUniform1ui(locMaxBounce, 5); 
+    glUniform1ui(locRaysPerPixel, 3);
+    glUniform1ui(locFrame, frame - resetFrame);
     
     glDispatchCompute((width + 15) / 16, (height + 15) / 16, 1);    
+}
+
+void RayTracingShader::resetAccumulation(u32 frame) {
+    if (!init) return;
+
+    resetFrame = frame;
+    
+    // Clear the texture to black to restart accumulation
+    glBindTexture(GL_TEXTURE_2D, tex);
+    std::vector<float> clearData(width * height * 4, 0.0f);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_FLOAT, clearData.data());
 }
 
 void RayTracingShader::blit() const {

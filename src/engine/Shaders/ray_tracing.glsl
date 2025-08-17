@@ -28,11 +28,27 @@ layout(std430, binding = 4) readonly buffer Meshes {
     Mesh meshes[];
 };
 
+struct Material {
+    vec3 color;
+    vec3 specularColor;
+    float specularProbability;
+    float smoothness;
+};
+
+layout(std430, binding = 5) readonly buffer Materials {
+    Material materials[];
+};
+
 uniform vec3 uCameraPosition;
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
 uniform uint uWidth;
 uniform uint uHeight;
+
+uniform uint maxBounce;
+uniform uint raysPerPixel;
+
+uniform uint frame;
 
 layout (rgba32f, binding = 0) uniform image2D outputImage;
 layout (local_size_x = 16, local_size_y = 16) in;
@@ -49,6 +65,25 @@ struct HitInfo {
     float distance;
     bool hit;
 };
+
+struct MeshHitInfo {
+    vec3 position;
+    vec3 normal;
+    float distance;
+    uint materialIndex;
+    bool hit;
+};
+
+float rand(inout uint state) {
+    state = state * 747796405 + 2891336453;
+    uint result = ((state >> ((state >> 28) + 4)) ^ state) * 277803737;
+    result = (result >> 22) ^ result;
+    return result / 4294967296.0;
+}
+
+vec3 randVec3(inout uint state) {
+    return vec3(rand(state), rand(state), rand(state));
+}
 
 HitInfo intersectTriangle(Ray ray, vec3 v0, vec3 v1, vec3 v2) {
     HitInfo hitInfo;
@@ -184,11 +219,87 @@ HitInfo intersectBVH(Ray ray, Mesh mesh) {
     return closestHit;
 }
 
+MeshHitInfo collision(Ray ray) {
+    MeshHitInfo closestHit;
+    closestHit.hit = false;
+    closestHit.distance = 1e30;
+
+    for (uint m = 0; m < meshes.length(); ++m) {
+        const Mesh mesh = meshes[m];
+
+        HitInfo hitInfo = intersectBVH(ray, mesh);
+        if (hitInfo.hit && (!closestHit.hit || hitInfo.distance < closestHit.distance)) {
+            closestHit.hit = true;
+            closestHit.distance = hitInfo.distance;
+            closestHit.position = hitInfo.position;
+            closestHit.normal = hitInfo.normal;
+            closestHit.materialIndex = m;
+        }
+    }
+
+    return closestHit;
+}
+
+vec4 getBackgroundColor(Ray ray) {
+    float t = 0.5 * (ray.direction.y + 1.0);
+    return mix(vec4(0.0, 0.4, 1.0, 1.0), vec4(1.0, 1.0, 1.0, 1.0), t);
+}
+
+vec4 raytrace(Ray ray, uint state) {
+    vec4 incomingLight = vec4(0.0);
+    vec4 rayColor = vec4(1.0);
+
+    for (uint bounce = 0; bounce < maxBounce; ++bounce) {
+        Ray currentRay = ray;
+        MeshHitInfo closestHit = collision(currentRay);
+        Material material = materials[closestHit.materialIndex];
+
+        if (closestHit.hit) {
+            /*uint specular = uint(rand(state) < material.specularProbability);
+
+            ray.origin = closestHit.position;
+            vec3 diffuseDir = normalize(closestHit.normal + randVec3(state));
+            vec3 specularDir = reflect(ray.direction, closestHit.normal);
+            ray.direction = normalize(mix(diffuseDir, specularDir, material.smoothness * specular));
+
+            rayColor *= mix(vec4(material.color, 1.0), vec4(material.specularColor, 1.0), float(specular));
+
+            float p = max(rayColor.r, max(rayColor.g, rayColor.b));
+            if (p < rand(state)) {
+                break;
+            }   
+            rayColor /= p;*/
+
+            float intensity = max(dot(closestHit.normal, -currentRay.direction), 0.0);
+            incomingLight = vec4(188.0 * intensity / 255.0,
+                        143.0 * intensity / 255.0,
+                        143.0 * intensity / 255.0,
+                        1.0);
+        } else {
+            incomingLight += getBackgroundColor(currentRay) * rayColor;
+            break;
+        }
+    }
+
+    return incomingLight;
+}
+
+vec4 raytraceAll(Ray ray, uint state) {
+    vec4 totalLight = vec4(0.0);
+    for (uint i = 0; i < raysPerPixel; ++i) {
+        totalLight += raytrace(ray, state);
+    }
+    vec4 averageColor = totalLight / float(raysPerPixel);
+    return averageColor;
+}
+
 void main() {
     ivec2 pixelCoords = ivec2(gl_GlobalInvocationID.xy);
 
     float ndcX = (2.0 * float(pixelCoords.x)) / float(uWidth) - 1.0;
     float ndcY = 1.0 - (2.0 * float(pixelCoords.y)) / float(uHeight);
+
+    uint state = uint(gl_GlobalInvocationID.x + gl_GlobalInvocationID.y * uWidth + frame * uWidth * uHeight);
 
     vec4 clipSpace = vec4(ndcX, ndcY, -1.0, 1.0);
     vec4 viewSpace = uInvProj * clipSpace;
@@ -203,29 +314,15 @@ void main() {
     ray.origin = rayOrigin;
     ray.direction = rayDirection;
     ray.invDirection = 1.0 / rayDirection;
+
+    vec4 color = raytraceAll(ray, state);
     
-    HitInfo closestHit;
-    closestHit.hit = false;
-    closestHit.distance = 1e30;
-
-    vec4 color = vec4(1.0, 1.0, 1.0, 1.0);
-    
-    for (uint m = 0; m < meshes.length(); ++m) {
-        const Mesh mesh = meshes[m];
-
-        HitInfo hitInfo = intersectBVH(ray, mesh);
-        if (hitInfo.hit && (!closestHit.hit || hitInfo.distance < closestHit.distance)) {
-            closestHit = hitInfo;
-        }
-    }
-
-    if (closestHit.hit) {
-        float intensity = max(dot(closestHit.normal, -ray.direction), 0.0);
-        color = vec4(188.0 * intensity / 255.0,
-                     143.0 * intensity / 255.0,
-                     143.0 * intensity / 255.0,
-                     1.0);
-    }
+    // Temporal accumulation for smoother results
+    /*if (frame > 0) {
+        vec4 previousColor = imageLoad(outputImage, pixelCoords);
+        float weight = 2.0 / float(frame + 1);
+        color = mix(previousColor, color, weight);
+    }*/
     
     imageStore(outputImage, pixelCoords, color);
 }

@@ -36,13 +36,15 @@ public:
     ~RayTracingShader();
 
     void setMeshes(const std::vector<Mesh>& meshes);
-    void dispatch(const vec3& cameraPosition, const mat4& invProj, const mat4& invView) const;
+    void dispatch(const vec3& cameraPosition, const mat4& invProj, const mat4& invView, u32 frame) const;
+    void resetAccumulation(u32 frame);
     void blit() const;
     void dumpFramebuffer(u8 *pixelBuffer) const;
 
 private:
     u32 width;
     u32 height;
+    u32 resetFrame = 0;
     GLuint fbo;
     GLuint tex;
 };

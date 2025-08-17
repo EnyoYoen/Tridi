@@ -107,6 +107,7 @@ int main(int argc, char* argv[]) {
         if (IsKeyDown(KEY_G)) {
             if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
                 device.BVHDepth--;
+                device.resetAccumulation();
                 last = high_resolution_clock::now();
             }
         }

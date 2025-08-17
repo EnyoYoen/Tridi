@@ -19,6 +19,7 @@ public:
     void shutdown();
 
     void addModel(const Mesh& mesh);
+    void resetAccumulation();
 
     void setScene(Scene& scene) { this->scene = scene; }
 
@@ -42,6 +43,7 @@ private:
     float angle = 0.0f;
     bool raytracingEnabled = true;
     RayTracingShader *rayTracingShader = nullptr;
+    u32 frame = 0;
 
     ivec3 sampleTexture(i32 index, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);
     std::tuple<ivec3, ivec3, ivec3> sampleTextureTriangle(const ivec3& mapping, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);
