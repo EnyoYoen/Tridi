@@ -11,8 +11,8 @@ using namespace std::chrono;
 using namespace tridi;
 
 int main(int argc, char* argv[]) {
-    const int width = 500;
-    const int height = 300;
+    const int width = 1440;
+    const int height = 810;
 
     InitWindow(width, height, "Tridi");
     SetTargetFPS(60);
@@ -63,20 +63,46 @@ int main(int argc, char* argv[]) {
 
         Scene &scene = device.getScene();
 
-        scene.getCamera().setDirection(vec3(mouseDelta.x * 0.0035f, mouseDelta.y * 0.0035f, -1.0f));
+        static Vector2 mousePressOrigin = {0, 0};
+        static bool dragging = false;
+
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+            mousePressOrigin = mousePosition;
+            dragging = true;
+        }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+            dragging = false;
+        }
+        static vec3 cameraDirection = scene.getCamera().getDirection();
+        if (dragging) {
+            Vector2 dragDelta = { mousePosition.x - mousePressOrigin.x, mousePosition.y - mousePressOrigin.y };
+            // Update direction incrementally based on mouse movement
+            cameraDirection.x += dragDelta.x * 0.0005f;
+            cameraDirection.y += dragDelta.y * 0.0005f;
+            scene.getCamera().setDirection(cameraDirection);
+            mousePressOrigin = mousePosition; // Update origin for incremental movement
+        }
+
+        // Get current camera direction and right vector
+        vec3 forward = normalize(scene.getCamera().getDirection());
+        vec3 up = vec3(0.0f, 1.0f, 0.0f);
+        vec3 right = normalize(cross(forward, up));
+        vec3 position = scene.getCamera().getPosition();
+        float moveSpeed = 0.1f;
 
         if (IsKeyDown(KEY_A)) {
-            scene.getCamera().setPosition(scene.getCamera().getPosition() + vec3(-0.1f, 0.0f, 0.0f));
+            position -= right * moveSpeed;
         }
         if (IsKeyDown(KEY_D)) {
-            scene.getCamera().setPosition(scene.getCamera().getPosition() + vec3(0.1f, 0.0f, 0.0f));
+            position += right * moveSpeed;
         }
         if (IsKeyDown(KEY_W)) {
-            scene.getCamera().setPosition(scene.getCamera().getPosition() + vec3(0.0f, 0.0f, -0.1f));
+            position += forward * moveSpeed;
         }
         if (IsKeyDown(KEY_S)) {
-            scene.getCamera().setPosition(scene.getCamera().getPosition() + vec3(0.0f, 0.0f, 0.1f));
+            position -= forward * moveSpeed;
         }
+        scene.getCamera().setPosition(position);
 
         if (IsKeyDown(KEY_G)) {
             if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {

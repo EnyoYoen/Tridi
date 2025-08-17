@@ -132,6 +132,7 @@ void BVH::buildRecursive(u32 nodeIndex, const std::vector<vec3>& vertices, const
         node->childIndex = 0;
         node->trianglesIndex = startTriangleIndex;
         node->trianglesCount = triangleCount;
+        node->boundingBox = AABB::computeEnclosingAABB(vertices, indices, triangleIndicesReferences, startTriangleIndex, triangleCount);
         return;
     }
 

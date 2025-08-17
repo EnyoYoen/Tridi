@@ -26,7 +26,7 @@ public:
     }
 
     Camera& getCamera() { return camera; }
-    std::vector<Mesh>& getMeshes() { return meshes; }
+    const std::vector<Mesh>& getMeshes() const { return meshes; }
     const std::vector<PointLight>& getLights() const { return lights; }
 
 private:

@@ -5,6 +5,7 @@
 
 #include "define.hpp"
 #include "Scene.hpp"
+#include "Shader.hpp"
 
 namespace tridi {
 
@@ -40,6 +41,7 @@ private:
 
     float angle = 0.0f;
     bool raytracingEnabled = true;
+    RayTracingShader *rayTracingShader = nullptr;
 
     ivec3 sampleTexture(i32 index, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);
     std::tuple<ivec3, ivec3, ivec3> sampleTextureTriangle(const ivec3& mapping, const std::vector<vec2>& textureCoords, const Texture& texture, ivec3 defaultColor);

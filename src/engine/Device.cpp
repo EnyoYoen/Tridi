@@ -1,5 +1,6 @@
 #include "Device.hpp"
 
+#include <functional>
 #include <iostream>
 #include <chrono>
 using namespace std::chrono;
@@ -28,6 +29,11 @@ Device::Device(const u16 width, const u16 height, const Scene& scene)
     : width(width), height(height), scene(scene) {
     pixelBufferSize = width * height * 4;
     zBufferSize = width * height;
+
+    if (raytracingEnabled) {
+        rayTracingShader = new RayTracingShader(width, height);
+        rayTracingShader->setMeshes(scene.getMeshes());
+    }
 }
 
 Device::~Device() {
@@ -61,7 +67,7 @@ void Device::update() {
     angle += 0.01f;
 
     Camera& camera = scene.getCamera();
-    std::vector<Mesh>& meshes = scene.getMeshes();
+    std::vector<Mesh>& meshes = const_cast<std::vector<Mesh>&>(scene.getMeshes());
     const vec3& cameraDirection = camera.getDirection();
     const vec3& cameraPosition = camera.getPosition();
     const mat4& pvMatrix = camera.getProjectionMatrix() * camera.getViewMatrix();
@@ -503,6 +509,13 @@ void Device::raytrace() {
     const vec3& cameraPosition = camera.getPosition();
     const mat4& invProj = inverse(camera.getProjectionMatrix());
     const mat4& invView = inverse(camera.getViewMatrix());
+
+    if (rayTracingShader) {
+        rayTracingShader->dispatch(cameraPosition, invProj, invView);
+        rayTracingShader->blit();
+        rayTracingShader->dumpFramebuffer(pixelBuffer);
+        return;
+    }
 
     for (u16 y = 0; y < height; ++y) {
         for (u16 x = 0; x < width; ++x) {
