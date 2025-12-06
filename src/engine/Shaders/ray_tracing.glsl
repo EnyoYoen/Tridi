@@ -8,23 +8,33 @@ layout(std430, binding = 2) readonly buffer Indices {
     ivec3 indices[];
 };
 
+layout(std430, binding = 3) readonly buffer Normals {
+    vec4 normals[];
+};
+
+layout(std430, binding = 4) readonly buffer NormalMapping {
+    ivec4 normalMapping[];
+};
+
 struct BVHNode {
     vec4 bboxMinIndex; // bboxMin is vec3, index is uint
     vec4 bboxMaxTrianglesCount; // bboxMax is vec3, trianglesCount is uint
 };
 
-layout(std430, binding = 3) readonly buffer BVH {
+layout(std430, binding = 5) readonly buffer BVH {
     BVHNode bvhNodes[];
 };
 
 struct Mesh {
     uint vertexOffset;
     uint indexOffset;
+    uint normalOffset;
+    uint normalMappingOffset;
     uint bvhOffset;
     uint bvhCount;
 };
 
-layout(std430, binding = 4) readonly buffer Meshes {
+layout(std430, binding = 6) readonly buffer Meshes {
     Mesh meshes[];
 };
 
@@ -35,7 +45,7 @@ struct Material {
     float smoothness;
 };
 
-layout(std430, binding = 5) readonly buffer Materials {
+layout(std430, binding = 7) readonly buffer Materials {
     Material materials[];
 };
 
@@ -85,9 +95,13 @@ vec3 randVec3(inout uint state) {
     return vec3(rand(state), rand(state), rand(state));
 }
 
-HitInfo intersectTriangle(Ray ray, vec3 v0, vec3 v1, vec3 v2) {
+HitInfo intersectTriangle(Ray ray, ivec3 tri, ivec3 normalMapping) {
     HitInfo hitInfo;
     hitInfo.hit = false;
+
+    vec3 v0 = vertices[tri.x];
+    vec3 v1 = vertices[tri.y];
+    vec3 v2 = vertices[tri.z];
 
     const float EPSILON = 1e-8;
     
@@ -122,7 +136,9 @@ HitInfo intersectTriangle(Ray ray, vec3 v0, vec3 v1, vec3 v2) {
         hitInfo.hit = true;
         hitInfo.distance = t;
         hitInfo.position = ray.origin + ray.direction * t;
-        hitInfo.normal = normalize(cross(edge1, edge2));
+        hitInfo.normal = normalize(normals[normalMapping.x].xyz * (1.0 - u - v) +
+                                   normals[normalMapping.y].xyz * u +
+                                   normals[normalMapping.z].xyz * v);
     }
     
     return hitInfo;
@@ -178,12 +194,10 @@ HitInfo intersectBVH(Ray ray, Mesh mesh) {
             // Leaf node - test triangles
             for (uint i = 0; i < triangleCount; i++) {
                 uint triIdx = index + i;
-                ivec3 tri = indices[mesh.indexOffset + triIdx].xyz;
-                vec3 v0 = vertices[mesh.vertexOffset + tri.x].xyz;
-                vec3 v1 = vertices[mesh.vertexOffset + tri.y].xyz;
-                vec3 v2 = vertices[mesh.vertexOffset + tri.z].xyz;
+                ivec3 tri = indices[mesh.indexOffset + triIdx].xyz + ivec3(mesh.vertexOffset, mesh.vertexOffset, mesh.vertexOffset);
+                ivec3 normalMapIdx = normalMapping[mesh.normalMappingOffset + triIdx].xyz + ivec3(mesh.normalOffset);
 
-                HitInfo triHit = intersectTriangle(ray, v0, v1, v2);
+                HitInfo triHit = intersectTriangle(ray, tri, normalMapIdx);
                 if (triHit.hit && triHit.distance < closestHit.distance) {
                     closestHit = triHit;
                 }
@@ -242,41 +256,47 @@ MeshHitInfo collision(Ray ray) {
 
 vec4 getBackgroundColor(Ray ray) {
     float t = 0.5 * (ray.direction.y + 1.0);
-    return mix(vec4(0.0, 0.4, 1.0, 1.0), vec4(1.0, 1.0, 1.0, 1.0), t);
+    return vec4(1.0);//mix(vec4(0.0, 0.4, 1.0, 1.0), vec4(1.0, 1.0, 1.0, 1.0), t);
 }
 
-vec4 raytrace(Ray ray, uint state) {
+vec4 raytrace(Ray ray, inout uint state) {
     vec4 incomingLight = vec4(0.0);
     vec4 rayColor = vec4(1.0);
 
-    for (uint bounce = 0; bounce < maxBounce; ++bounce) {
-        Ray currentRay = ray;
-        MeshHitInfo closestHit = collision(currentRay);
-        Material material = materials[closestHit.materialIndex];
+    for (uint bounce = 0; bounce < 20; ++bounce) {
+        MeshHitInfo closestHit = collision(ray);
 
         if (closestHit.hit) {
-            /*uint specular = uint(rand(state) < material.specularProbability);
+            Material material = materials[closestHit.materialIndex];
+
+            material.color = vec3(0.5, 0.5, 0); 
+            material.specularColor = vec3(1.0);
+            material.specularProbability = 0.1;
+            material.smoothness = 0.5;
+
+            uint specular = uint(rand(state) < material.specularProbability);
 
             ray.origin = closestHit.position;
-            vec3 diffuseDir = normalize(closestHit.normal + randVec3(state));
+            vec3 diffuseDir = normalize(closestHit.normal/* + randVec3(state)*/);
             vec3 specularDir = reflect(ray.direction, closestHit.normal);
             ray.direction = normalize(mix(diffuseDir, specularDir, material.smoothness * specular));
 
             rayColor *= mix(vec4(material.color, 1.0), vec4(material.specularColor, 1.0), float(specular));
+            //rayColor = vec4(closestHit.normal * 0.5 + 0.5, 1.0);
 
             float p = max(rayColor.r, max(rayColor.g, rayColor.b));
-            if (p < rand(state)) {
+            /*if (p < rand(state)) {
                 break;
-            }   
-            rayColor /= p;*/
+            }*/   
+            //rayColor /= p;
 
-            float intensity = max(dot(closestHit.normal, -currentRay.direction), 0.0);
+            /*float intensity = max(dot(closestHit.normal, -currentRay.direction), 0.0);
             incomingLight = vec4(188.0 * intensity / 255.0,
                         143.0 * intensity / 255.0,
                         143.0 * intensity / 255.0,
-                        1.0);
+                        1.0);*/
         } else {
-            incomingLight += getBackgroundColor(currentRay) * rayColor;
+            incomingLight += getBackgroundColor(ray) * rayColor;
             break;
         }
     }
@@ -318,11 +338,11 @@ void main() {
     vec4 color = raytraceAll(ray, state);
     
     // Temporal accumulation for smoother results
-    /*if (frame > 0) {
+    if (frame > 0) {
         vec4 previousColor = imageLoad(outputImage, pixelCoords);
         float weight = 2.0 / float(frame + 1);
         color = mix(previousColor, color, weight);
-    }*/
+    }
     
     imageStore(outputImage, pixelCoords, color);
 }

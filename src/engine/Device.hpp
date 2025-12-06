@@ -29,6 +29,10 @@ public:
     Scene& getScene() { return scene; }
 
     u8 BVHDepth = 5;
+    bool wireframe = false;
+    bool drawBVH = false;
+    bool rotate = false;
+    int shading = 2;
 
 private:
     u16 width;
@@ -40,8 +44,8 @@ private:
 
     Scene scene;
 
+    bool raytracingEnabled = false;
     float angle = 0.0f;
-    bool raytracingEnabled = true;
     RayTracingShader *rayTracingShader = nullptr;
     u32 frame = 0;
 

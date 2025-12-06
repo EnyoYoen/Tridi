@@ -11,8 +11,8 @@ using namespace std::chrono;
 using namespace tridi;
 
 int main(int argc, char* argv[]) {
-    const int width = 1440;
-    const int height = 810;
+    const int width = 1920;
+    const int height = 1080;
 
     InitWindow(width, height, "Tridi");
     SetTargetFPS(60);
@@ -26,9 +26,10 @@ int main(int argc, char* argv[]) {
     scene.addLight(pointLight);
 
     std::cout << "Loading model..." << std::endl;
-    tridi::Mesh mesh = ModelLoader::loadModel("../assets/Penguin.obj", "../assets/Textures/Penguin.bytes");
+    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Penguin.obj", "../assets/Textures/Penguin.bytes");
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Suzanne.obj");
-    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon.obj");
+    tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon.obj");
+    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon_80K.obj");
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Tiger_I.obj");
     if (mesh.valid()) {
         std::cout << "Model loaded successfully." << std::endl;
@@ -54,6 +55,7 @@ int main(int argc, char* argv[]) {
     float scrollBase = GetMouseWheelMove();
 
     auto last = high_resolution_clock::now();
+    bool showFPS = false;
 
     while (!WindowShouldClose()) {
         Vector2 mousePosition = GetMousePosition();
@@ -80,6 +82,7 @@ int main(int argc, char* argv[]) {
             cameraDirection.x += dragDelta.x * 0.0005f;
             cameraDirection.y += dragDelta.y * 0.0005f;
             scene.getCamera().setDirection(cameraDirection);
+            device.resetAccumulation();
             mousePressOrigin = mousePosition; // Update origin for incremental movement
         }
 
@@ -92,28 +95,58 @@ int main(int argc, char* argv[]) {
 
         if (IsKeyDown(KEY_A)) {
             position -= right * moveSpeed;
+            device.resetAccumulation();
         }
         if (IsKeyDown(KEY_D)) {
             position += right * moveSpeed;
+            device.resetAccumulation();
         }
         if (IsKeyDown(KEY_W)) {
             position += forward * moveSpeed;
+            device.resetAccumulation();
         }
         if (IsKeyDown(KEY_S)) {
             position -= forward * moveSpeed;
+            device.resetAccumulation();
         }
         scene.getCamera().setPosition(position);
 
         if (IsKeyDown(KEY_G)) {
             if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
                 device.BVHDepth--;
-                device.resetAccumulation();
                 last = high_resolution_clock::now();
             }
         }
         if (IsKeyDown(KEY_H)) {
             if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
                 device.BVHDepth++;
+                last = high_resolution_clock::now();
+            }
+        }
+        if (IsKeyPressed(KEY_Z)) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
+                device.wireframe = !device.wireframe;
+                last = high_resolution_clock::now();
+            }
+        }
+        if (IsKeyPressed(KEY_B)) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
+                device.drawBVH = !device.drawBVH;
+                last = high_resolution_clock::now();
+            }
+        }
+        if (IsKeyPressed(KEY_F)) {
+            showFPS = !showFPS;
+        }
+        if (IsKeyPressed(KEY_V)) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
+                device.shading = (device.shading + 1) % 3;
+                last = high_resolution_clock::now();
+            }
+        }
+        if (IsKeyPressed(KEY_R)) {
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
+                device.rotate = !device.rotate;
                 last = high_resolution_clock::now();
             }
         }
@@ -128,7 +161,8 @@ int main(int argc, char* argv[]) {
 
         DrawTexture(texture, 0, 0, WHITE);
 
-        DrawFPS(10, 10);
+        if (showFPS)
+            DrawFPS(10, 10);
 
         EndDrawing();
     }

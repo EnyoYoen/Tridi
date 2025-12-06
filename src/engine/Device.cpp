@@ -65,7 +65,10 @@ void Device::update() {
         return;
     }
 
-    angle += 0.01f;
+    if (rotate)
+        angle += 0.01f;
+    else 
+        angle = 0.0f;
 
     Camera& camera = scene.getCamera();
     std::vector<Mesh>& meshes = const_cast<std::vector<Mesh>&>(scene.getMeshes());
@@ -170,31 +173,38 @@ void Device::update() {
                 const ivec3& normal = normalMapping[k];
                 const ivec3& tex = textureMapping[k];
 
-                // Flat shading
-                //drawFlatTriangle(index, worldVertices, flattenedVertices, 188, 143, 143, 255);
+                if (shading == 0) {
+                    // No shading
+                    const ivec3 color = ivec3(188, 143, 143);
+                    drawTriangle(flattenedVertices[index.x], flattenedVertices[index.y], flattenedVertices[index.z], color.r, color.g, color.b, 255);
+                } else if (shading == 1) {
+                    // Flat shading
+                    drawFlatTriangle(index, worldVertices, flattenedVertices, 188, 143, 143, 255);
+                } else if (!wireframe && shading == 2) {
+                    // Gouraud shading
+                    std::tuple<ivec3, ivec3, ivec3> colors = sampleTextureTriangle(tex, textureCoords, texture, ivec3(188, 143, 143));
+                    /*std::cout << "Colors sampled: "
+                            << std::get<0>(colors).r << ", " << std::get<0>(colors).g << ", " << std::get<0>(colors).b << " | "
+                            << std::get<1>(colors).r << ", " << std::get<1>(colors).g << ", " << std::get<1>(colors).b << " | "
+                            << std::get<2>(colors).r << ", " << std::get<2>(colors).g << ", " << std::get<2>(colors).b << std::endl;*/
 
-                // Gouraud shading
-                std::tuple<ivec3, ivec3, ivec3> colors = sampleTextureTriangle(tex, textureCoords, texture, ivec3(188, 143, 143));
-                /*std::cout << "Colors sampled: "
-                        << std::get<0>(colors).r << ", " << std::get<0>(colors).g << ", " << std::get<0>(colors).b << " | "
-                        << std::get<1>(colors).r << ", " << std::get<1>(colors).g << ", " << std::get<1>(colors).b << " | "
-                        << std::get<2>(colors).r << ", " << std::get<2>(colors).g << ", " << std::get<2>(colors).b << std::endl;*/
-
-                /*std::tuple<ivec3, ivec3, ivec3> colors = std::make_tuple(
-                    ivec3(188, 143, 143),
-                    ivec3(188, 143, 143),
-                    ivec3(188, 143, 143)
-                );*/
-                //auto start1 = high_resolution_clock::now();
-                drawGouraudTriangle(index, normal, worldVertices, worldNormals, flattenedVertices, colors, 255);
-                /*end = high_resolution_clock::now();
-                duration = duration_cast<microseconds>(end - start1).count();
-                std::cout << "AAA took " << duration << "micros\n";*/
+                    /*std::tuple<ivec3, ivec3, ivec3> colors = std::make_tuple(
+                        ivec3(188, 143, 143),
+                        ivec3(188, 143, 143),
+                        ivec3(188, 143, 143)
+                    );*/
+                    //auto start1 = high_resolution_clock::now();
+                    drawGouraudTriangle(index, normal, worldVertices, worldNormals, flattenedVertices, colors, 255);
+                    /*end = high_resolution_clock::now();
+                    duration = duration_cast<microseconds>(end - start1).count();
+                    std::cout << "AAA took " << duration << "micros\n";*/
+                }
                 
-                // Wireframe rendering
-                /*drawLine(flattenedVertices[index.x], flattenedVertices[index.y], 255, 255, 255, 255);
-                drawLine(flattenedVertices[index.y], flattenedVertices[index.z], 255, 255, 255, 255);
-                drawLine(flattenedVertices[index.z], flattenedVertices[index.x], 255, 255, 255, 255);*/
+                if (wireframe) {
+                    drawLine(flattenedVertices[index.x], flattenedVertices[index.y], 0, 0, 0, 255);
+                    drawLine(flattenedVertices[index.y], flattenedVertices[index.z], 0, 0, 0, 255);
+                    drawLine(flattenedVertices[index.z], flattenedVertices[index.x], 0, 0, 0, 255);
+                }
             }
         }
         auto endR = high_resolution_clock::now();
@@ -202,15 +212,18 @@ void Device::update() {
         //std::cout << "Visibility calculation took " << durationV << "micros | Rendering took " << durationR << "micros | Total: " << durationV + durationR << "micros\n";
         //std::cout << "F took " << duration << "micros\n";
 
-        drawBVHDepth(bvh, pvmMatrix, BVHDepth, 255, 0, 0, 255);
-
-        /*for (const auto& vertex : flattenedVertices) {
-            i32 x = static_cast<i32>(vertex.x);
-            i32 y = static_cast<i32>(vertex.y);
-            if (x >= 0 && x < width && y >= 0 && y < height) {
-                drawPixel(x, y, vertex.z, 255, 0, 0, 255);
+        if (drawBVH) {
+            drawBVHDepth(bvh, pvmMatrix, BVHDepth, 255, 0, 0, 255);
+        }
+        if (wireframe) {
+            for (const auto& vertex : flattenedVertices) {
+                i32 x = static_cast<i32>(vertex.x);
+                i32 y = static_cast<i32>(vertex.y);
+                if (x >= 0 && x < width && y >= 0 && y < height) {
+                    drawPixel(x, y, vertex.z, 255, 0, 0, 255);
+                }
             }
-        }*/
+        }
     }
 }
 
