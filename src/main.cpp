@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
     SetMousePosition(width / 2, height / 2);
 
     Scene scene;
-    tridi::Camera camera(vec3(0.0f, 0.0f, 15.0f), vec3(0.0f, 0.0f, -1.0f));
+    tridi::Camera camera(vec3(0.0f, 0.0f, 10.0f), vec3(0.0f, 0.0f, -1.0f));
     scene.setCamera(camera);
     PointLight pointLight(vec3(0.0f, -5.0f, 5.0f), vec3(255.0f, 255.0f, 255.0f), 1.5f);
     scene.addLight(pointLight);
@@ -28,8 +28,9 @@ int main(int argc, char* argv[]) {
     std::cout << "Loading model..." << std::endl;
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Penguin.obj", "../assets/Textures/Penguin.bytes");
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Suzanne.obj");
-    tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon.obj");
-    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon_80K.obj");
+    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Cube.obj");
+    //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon.obj");
+    tridi::Mesh mesh = ModelLoader::loadModel("../assets/Dragon_80K.obj");
     //tridi::Mesh mesh = ModelLoader::loadModel("../assets/Tiger_I.obj");
     if (mesh.valid()) {
         std::cout << "Model loaded successfully." << std::endl;
@@ -140,7 +141,7 @@ int main(int argc, char* argv[]) {
         }
         if (IsKeyPressed(KEY_V)) {
             if (std::chrono::duration_cast<std::chrono::milliseconds>(high_resolution_clock::now() - last).count() > 200) {
-                device.shading = (device.shading + 1) % 3;
+                device.shading = (device.shading + 1) % 4;
                 last = high_resolution_clock::now();
             }
         }

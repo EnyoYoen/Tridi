@@ -179,7 +179,7 @@ void Device::update() {
                     drawTriangle(flattenedVertices[index.x], flattenedVertices[index.y], flattenedVertices[index.z], color.r, color.g, color.b, 255);
                 } else if (shading == 1) {
                     // Flat shading
-                    drawFlatTriangle(index, worldVertices, flattenedVertices, 188, 143, 143, 255);
+                    drawFlatTriangle(index, worldVertices, flattenedVertices, 188, 143, 143, 255);                    
                 } else if (!wireframe && shading == 2) {
                     // Gouraud shading
                     std::tuple<ivec3, ivec3, ivec3> colors = sampleTextureTriangle(tex, textureCoords, texture, ivec3(188, 143, 143));
@@ -195,9 +195,10 @@ void Device::update() {
                     );*/
                     //auto start1 = high_resolution_clock::now();
                     drawGouraudTriangle(index, normal, worldVertices, worldNormals, flattenedVertices, colors, 255);
-                    /*end = high_resolution_clock::now();
-                    duration = duration_cast<microseconds>(end - start1).count();
-                    std::cout << "AAA took " << duration << "micros\n";*/
+                } else if (!wireframe && shading == 3) {
+                    // Phong shading
+                    std::tuple<ivec3, ivec3, ivec3> colors = sampleTextureTriangle(tex, textureCoords, texture, ivec3(188, 143, 143));
+                    drawPhongTriangle(index, normal, worldVertices, worldNormals, flattenedVertices, colors, 255);
                 }
                 
                 if (wireframe) {
@@ -215,12 +216,19 @@ void Device::update() {
         if (drawBVH) {
             drawBVHDepth(bvh, pvmMatrix, BVHDepth, 255, 0, 0, 255);
         }
-        if (wireframe) {
+        if (wireframe && false) {
             for (const auto& vertex : flattenedVertices) {
                 i32 x = static_cast<i32>(vertex.x);
                 i32 y = static_cast<i32>(vertex.y);
                 if (x >= 0 && x < width && y >= 0 && y < height) {
-                    drawPixel(x, y, vertex.z, 255, 0, 0, 255);
+                    // draw 9x9 pixel point
+                    for (i32 dy = -4; dy <= 4; ++dy) {
+                        for (i32 dx = -4; dx <= 4; ++dx) {
+                            if (abs(dx) + abs(dy) > 4) continue;
+                            drawPixel(x + dx, y + dy, vertex.z, 255, 0, 0, 255);
+                        }
+                    }
+                    //drawPixel(x, y, vertex.z, 255, 0, 0, 255);
                 }
             }
         }
@@ -456,6 +464,84 @@ void Device::drawGouraudTriangle(const ivec3& index, const ivec3& mapping, const
                           static_cast<u8>(color.z > 255 ? 255 : color.z), 
                           255);
             }
+        }
+    }
+}
+
+void Device::drawPhongTriangle(const ivec3& index, const ivec3& mapping, const std::vector<vec3>& vertices,  const std::vector<vec3>& normals, const std::vector<vec3>& flattenedVertices, const std::tuple<ivec3, ivec3, ivec3>& colors, u8 a) {
+    const std::vector<PointLight>& lights = scene.getLights();
+    if (lights.empty()) return;
+
+    const PointLight& pointLight = lights.front();
+    const vec3& camPos = scene.getCamera().getPosition();
+
+    const vec3& v0 = vertices[index.x];
+    const vec3& v1 = vertices[index.y];
+    const vec3& v2 = vertices[index.z];
+
+    // If no normal mapping, fall back to flat
+    if (mapping.x < 0 || mapping.y < 0 || mapping.z < 0) {
+        drawFlatTriangle(index, vertices, flattenedVertices, 188, 143, 143, a);
+        return;
+    }
+
+    const vec3& n0 = normals[mapping.x];
+    const vec3& n1 = normals[mapping.y];
+    const vec3& n2 = normals[mapping.z];
+
+    const vec3 c0 = vec3(std::get<0>(colors));
+    const vec3 c1 = vec3(std::get<1>(colors));
+    const vec3 c2 = vec3(std::get<2>(colors));
+
+    const vec3 vf0 = flattenedVertices[index.x];
+    const vec3 vf1 = flattenedVertices[index.y];
+    const vec3 vf2 = flattenedVertices[index.z];
+
+    const i32 minX = static_cast<i32>(std::max(0.0f, std::min({vf0.x, vf1.x, vf2.x})));
+    const i32 minY = static_cast<i32>(std::max(0.0f, std::min({vf0.y, vf1.y, vf2.y})));
+    const i32 maxX = static_cast<i32>(std::min<float>(width - 1, std::max({vf0.x, vf1.x, vf2.x})));
+    const i32 maxY = static_cast<i32>(std::min<float>(height - 1, std::max({vf0.y, vf1.y, vf2.y})));
+
+    const vec2 p0(vf0.x, vf0.y);
+    const vec2 p1(vf1.x, vf1.y);
+    const vec2 p2(vf2.x, vf2.y);
+
+    auto edge = [](const vec2& a, const vec2& b, const vec2& p) {
+        return (p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x);
+    };
+
+    const f32 area = edge(p0, p1, p2);
+    if (std::abs(area) < 1e-8f) return;
+
+    for (i32 y = minY; y <= maxY; ++y) {
+        for (i32 x = minX; x <= maxX; ++x) {
+            const vec2 p(x + 0.5f, y + 0.5f);
+            const f32 w0 = edge(p1, p2, p) / area;
+            const f32 w1 = edge(p2, p0, p) / area;
+            const f32 w2 = edge(p0, p1, p) / area;
+
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+
+            vec3 interpPos = v0 * w0 + v1 * w1 + v2 * w2;
+            vec3 interpNormal = normalize(n0 * w0 + n1 * w1 + n2 * w2);
+
+            vec3 lightDir = normalize(pointLight.position - interpPos);
+            vec3 viewDir  = normalize(camPos - interpPos);
+            vec3 halfDir  = normalize(lightDir + viewDir);
+
+            const float ambient = 0.1f;
+            float diffuse = std::max(0.0f, dotProduct(interpNormal, lightDir));
+            float spec = std::pow(std::max(0.0f, dotProduct(interpNormal, halfDir)), 32.0f);
+
+            vec3 baseColor = (c0 * w0 + c1 * w1 + c2 * w2);
+            vec3 lit = baseColor * (ambient + pointLight.intensity * diffuse) + vec3(255.0f) * (pointLight.intensity * 0.5f * spec);
+
+            f32 depth = vf0.z * w0 + vf1.z * w1 + vf2.z * w2;
+            drawPixel(x, y, depth,
+                      static_cast<u8>(lit.x > 255.0f ? 255.0f : lit.x),
+                      static_cast<u8>(lit.y > 255.0f ? 255.0f : lit.y),
+                      static_cast<u8>(lit.z > 255.0f ? 255.0f : lit.z),
+                      a);
         }
     }
 }
